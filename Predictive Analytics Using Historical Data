@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Predictive Analytics Dashboard</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap">
+  
+</head>
+<h2 class="sr-only">Predictive Analytics Dashboard</h2>
+
+<style>
+  .pa-wrap { padding: 1rem 0; font-family: var(--font-sans); }
+  .pa-controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 1.5rem; align-items: flex-end; }
+  .pa-ctrl-group { display: flex; flex-direction: column; gap: 4px; }
+  .pa-ctrl-group label { font-size: 12px; color: var(--color-text-secondary); }
+  .pa-ctrl-group select, .pa-ctrl-group input[type=range] { min-width: 130px; }
+  .pa-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+  .pa-metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 0.75rem 1rem; }
+  .pa-metric-label { font-size: 12px; color: var(--color-text-secondary); margin: 0 0 4px; }
+  .pa-metric-val { font-size: 22px; font-weight: 500; color: var(--color-text-primary); margin: 0; }
+  .pa-metric-sub { font-size: 11px; color: var(--color-text-tertiary); margin: 2px 0 0; }
+  .pa-chart-wrap { position: relative; width: 100%; height: 340px; margin-bottom: 1.5rem; }
+  .pa-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--color-text-secondary); margin-bottom: 1.5rem; }
+  .pa-legend span { display: flex; align-items: center; gap: 5px; }
+  .pa-leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .pa-leg-dash { width: 18px; height: 2px; flex-shrink: 0; }
+  .pa-leg-dash-dot { width: 18px; height: 2px; border-top: 2px dashed; flex-shrink: 0; }
+  .pa-insight { background: var(--color-background-secondary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; border-left: 3px solid #378ADD; }
+  .pa-insight p { margin: 0; font-size: 13px; color: var(--color-text-secondary); line-height: 1.6; }
+  .pa-insight strong { color: var(--color-text-primary); font-weight: 500; }
+  .pa-slider-row { display: flex; align-items: center; gap: 8px; }
+  .pa-slider-row span { font-size: 13px; font-weight: 500; min-width: 22px; }
+</style>
+
+<div class="pa-wrap">
+  <div class="pa-controls">
+    <div class="pa-ctrl-group">
+      <label>Dataset</label>
+      <select id="dataset-sel">
+        <option value="sales">Monthly sales revenue</option>
+        <option value="temp">Annual temperature anomaly</option>
+        <option value="users">App user growth</option>
+        <option value="energy">Energy consumption</option>
+      </select>
+    </div>
+    <div class="pa-ctrl-group">
+      <label>Model</label>
+      <select id="model-sel">
+        <option value="linear">Linear regression</option>
+        <option value="poly">Polynomial (degree 2)</option>
+        <option value="exp">Exponential growth</option>
+        <option value="moving">Moving average</option>
+      </select>
+    </div>
+    <div class="pa-ctrl-group">
+      <label>Forecast horizon: <span id="horizon-val">6</span> months</label>
+      <div class="pa-slider-row">
+        <input type="range" min="3" max="18" step="1" value="6" id="horizon-sl">
+      </div>
+    </div>
+    <div class="pa-ctrl-group">
+      <label>Noise level: <span id="noise-val">medium</span></label>
+      <div class="pa-slider-row">
+        <input type="range" min="1" max="3" step="1" value="2" id="noise-sl">
+      </div>
+    </div>
+  </div>
+
+  <div class="pa-metrics">
+    <div class="pa-metric"><p class="pa-metric-label">R² score</p><p class="pa-metric-val" id="m-r2">—</p><p class="pa-metric-sub">Fit quality</p></div>
+    <div class="pa-metric"><p class="pa-metric-label">RMSE</p><p class="pa-metric-val" id="m-rmse">—</p><p class="pa-metric-sub">Avg error</p></div>
+    <div class="pa-metric"><p class="pa-metric-label">MAE</p><p class="pa-metric-val" id="m-mae">—</p><p class="pa-metric-sub">Mean abs error</p></div>
+    <div class="pa-metric"><p class="pa-metric-label">Forecast end</p><p class="pa-metric-val" id="m-fcast">—</p><p class="pa-metric-sub">Predicted value</p></div>
+  </div>
+
+  <div class="pa-legend">
+    <span><span class="pa-leg-dot" style="background:#378ADD"></span>Historical data</span>
+    <span><span class="pa-leg-dash" style="background:#D85A30"></span>Model fit</span>
+    <span><span class="pa-leg-dash-dot" style="border-color:#639922"></span>Forecast</span>
+    <span><span class="pa-leg-dot" style="background:rgba(99,153,34,0.18); border:1px solid rgba(99,153,34,0.35); border-radius:0; width:18px; height:10px;"></span>95% confidence</span>
+  </div>
+
+  <div class="pa-chart-wrap">
+    <canvas id="pa-chart" role="img" aria-label="Predictive analytics chart showing historical data, model fit, and forecast with confidence interval">Historical data with regression fit and forecast line.</canvas>
+  </div>
+
+  <div class="pa-insight">
+    <p id="insight-text">Loading…</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const DATASETS = {
+  sales: {
+    label: 'Revenue (£k)', base: 120, trend: 4.5, seasonAmp: 18, unit: '£k',
+    desc: 'monthly sales revenue', format: v => '£' + Math.round(v) + 'k'
+  },
+  temp: {
+    label: 'Temp anomaly (°C)', base: 0.4, trend: 0.035, seasonAmp: 0.08, unit: '°C',
+    desc: 'temperature anomaly', format: v => (Math.round(v * 100) / 100).toFixed(2) + '°C'
+  },
+  users: {
+    label: 'Active users (k)', base: 10, trend: 3.2, seasonAmp: 4, unit: 'k',
+    desc: 'active user count', format: v => Math.round(v) + 'k'
+  },
+  energy: {
+    label: 'Consumption (MWh)', base: 850, trend: -2.8, seasonAmp: 120, unit: 'MWh',
+    desc: 'energy consumption', format: v => Math.round(v) + ' MWh'
+  }
+};
+
+const NOISE_LEVELS = { 1: { label: 'low', scale: 0.4 }, 2: { label: 'medium', scale: 1 }, 3: { label: 'high', scale: 2.2 } };
+const HIST_POINTS = 24;
+
+function seededRand(seed) {
+  let s = seed;
+  return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
+}
+
+function generateData(dsKey, noiseScale) {
+  const ds = DATASETS[dsKey];
+  const rng = seededRand(42 + dsKey.charCodeAt(0));
+  const data = [];
+  for (let i = 0; i < HIST_POINTS; i++) {
+    const trend = ds.base + ds.trend * i;
+    const seasonal = ds.seasonAmp * Math.sin(2 * Math.PI * i / 12);
+    const noise = (rng() - 0.5) * 2 * ds.base * 0.06 * noiseScale;
+    data.push(trend + seasonal + noise);
+  }
+  return data;
+}
+
+function linReg(xs, ys) {
+  const n = xs.length;
+  const sx = xs.reduce((a, b) => a + b, 0);
+  const sy = ys.reduce((a, b) => a + b, 0);
+  const sxy = xs.reduce((a, x, i) => a + x * ys[i], 0);
+  const sxx = xs.reduce((a, x) => a + x * x, 0);
+  const m = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+  const b = (sy - m * sx) / n;
+  return { m, b, predict: x => m * x + b };
+}
+
+function polyReg2(xs, ys) {
+  const n = xs.length;
+  function sum(f) { return xs.reduce((a, x, i) => a + f(x, ys[i], i), 0); }
+  const s0 = n, s1 = sum(x => x), s2 = sum(x => x*x), s3 = sum(x => x*x*x), s4 = sum(x => x*x*x*x);
+  const t0 = sum((x,y) => y), t1 = sum((x,y) => x*y), t2 = sum((x,y) => x*x*y);
+  const det = s0*(s2*s4-s3*s3) - s1*(s1*s4-s3*s2) + s2*(s1*s3-s2*s2);
+  const a = (t0*(s2*s4-s3*s3) - s1*(t1*s4-s3*t2) + s2*(t1*s3-s2*t2)) / det;
+  const b = (s0*(t1*s4-t2*s3) - t0*(s1*s4-s3*s2) + s2*(s1*t2-t1*s2)) / det;
+  const c = (s0*(s2*t2-s3*t1) - s1*(s1*t2-t1*s2) + t0*(s1*s3-s2*s2)) / det;
+  return { predict: x => a + b*x + c*x*x };
+}
+
+function expReg(xs, ys) {
+  const lnYs = ys.map(y => Math.log(Math.max(y, 0.001)));
+  const lr = linReg(xs, lnYs);
+  return { predict: x => Math.exp(lr.b) * Math.exp(lr.m * x) };
+}
+
+function movingAvg(ys, window = 3) {
+  const smoothed = ys.map((_, i) => {
+    const start = Math.max(0, i - window + 1);
+    const slice = ys.slice(start, i + 1);
+    return slice.reduce((a, b) => a + b, 0) / slice.length;
+  });
+  const last = smoothed[smoothed.length - 1];
+  const prev = smoothed[smoothed.length - 2];
+  const slope = last - prev;
+  return { predict: x => last + slope * (x - ys.length + 1) };
+}
+
+function calcMetrics(actual, predicted) {
+  const n = actual.length;
+  const mean = actual.reduce((a, b) => a + b, 0) / n;
+  const ss_tot = actual.reduce((a, y) => a + (y - mean) ** 2, 0);
+  const ss_res = actual.reduce((a, y, i) => a + (y - predicted[i]) ** 2, 0);
+  const r2 = 1 - ss_res / ss_tot;
+  const rmse = Math.sqrt(ss_res / n);
+  const mae = actual.reduce((a, y, i) => a + Math.abs(y - predicted[i]), 0) / n;
+  return { r2, rmse, mae };
+}
+
+let chart = null;
+
+function update() {
+  const dsKey = document.getElementById('dataset-sel').value;
+  const modelKey = document.getElementById('model-sel').value;
+  const horizon = +document.getElementById('horizon-sl').value;
+  const noiseIdx = +document.getElementById('noise-sl').value;
+  const noiseScale = NOISE_LEVELS[noiseIdx].scale;
+  const ds = DATASETS[dsKey];
+
+  document.getElementById('horizon-val').textContent = horizon;
+  document.getElementById('noise-val').textContent = NOISE_LEVELS[noiseIdx].label;
+
+  const histData = generateData(dsKey, noiseScale);
+  const xs = histData.map((_, i) => i);
+
+  let model;
+  if (modelKey === 'linear') model = linReg(xs, histData);
+  else if (modelKey === 'poly') model = polyReg2(xs, histData);
+  else if (modelKey === 'exp') model = expReg(xs, histData);
+  else model = movingAvg(histData);
+
+  const fitted = xs.map(x => model.predict(x));
+  const { r2, rmse, mae } = calcMetrics(histData, fitted);
+
+  const residuals = histData.map((y, i) => y - fitted[i]);
+  const resStd = Math.sqrt(residuals.reduce((a, r) => a + r * r, 0) / residuals.length);
+  const CI_MULT = 1.96;
+
+  const forecastXs = Array.from({ length: horizon }, (_, i) => HIST_POINTS + i);
+  const forecastVals = forecastXs.map(x => model.predict(x));
+  const forecastUpper = forecastVals.map((v, i) => v + CI_MULT * resStd * Math.sqrt(1 + (i + 1) / HIST_POINTS));
+  const forecastLower = forecastVals.map((v, i) => v - CI_MULT * resStd * Math.sqrt(1 + (i + 1) / HIST_POINTS));
+
+  const allLabels = [...xs.map(i => `M${i + 1}`), ...forecastXs.map(x => `M${x + 1}`)];
+
+  const histPoints = [...histData, ...Array(horizon).fill(null)];
+  const fittedPoints = [...fitted, ...Array(horizon).fill(null)];
+  const forecastPoints = [...Array(HIST_POINTS - 1).fill(null), fitted[HIST_POINTS - 1], ...forecastVals];
+  const upperPoints = [...Array(HIST_POINTS - 1).fill(null), fitted[HIST_POINTS - 1] + CI_MULT * resStd, ...forecastUpper];
+  const lowerPoints = [...Array(HIST_POINTS - 1).fill(null), fitted[HIST_POINTS - 1] - CI_MULT * resStd, ...forecastLower];
+
+  document.getElementById('m-r2').textContent = r2.toFixed(3);
+  document.getElementById('m-rmse').textContent = Math.round(rmse * 10) / 10;
+  document.getElementById('m-mae').textContent = Math.round(mae * 10) / 10;
+  document.getElementById('m-fcast').textContent = ds.format(forecastVals[forecastVals.length - 1]);
+
+  const trend = ds.trend >= 0 ? 'upward' : 'downward';
+  const pct = Math.abs(Math.round((forecastVals[forecastVals.length - 1] - histData[histData.length - 1]) / histData[histData.length - 1] * 100));
+  const modelNames = { linear: 'Linear regression', poly: 'Polynomial regression', exp: 'Exponential growth', moving: 'Moving average' };
+  document.getElementById('insight-text').innerHTML =
+    `<strong>${modelNames[modelKey]}</strong> fitted ${HIST_POINTS} months of ${ds.desc} with R² = <strong>${r2.toFixed(3)}</strong> — ` +
+    `${r2 > 0.85 ? 'an excellent fit' : r2 > 0.65 ? 'a good fit' : 'a moderate fit'}. ` +
+    `The ${horizon}-month forecast shows a <strong>${trend} trend</strong>, projecting the series to ` +
+    `<strong>${ds.format(forecastVals[forecastVals.length - 1])}</strong> (${pct}% change). ` +
+    `The shaded 95% confidence band widens over the horizon, reflecting compounding forecast uncertainty.`;
+
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('pa-chart'), {
+    type: 'line',
+    data: {
+      labels: allLabels,
+      datasets: [
+        {
+          label: 'Historical data',
+          data: histPoints,
+          borderColor: '#378ADD',
+          backgroundColor: 'rgba(55,138,221,0.12)',
+          borderWidth: 1.5,
+          pointRadius: 3,
+          pointBackgroundColor: '#378ADD',
+          tension: 0.3,
+          fill: false,
+          order: 3
+        },
+        {
+          label: 'Model fit',
+          data: fittedPoints,
+          borderColor: '#D85A30',
+          borderWidth: 2,
+          pointRadius: 0,
+          tension: 0.3,
+          fill: false,
+          order: 2
+        },
+        {
+          label: 'Forecast',
+          data: forecastPoints,
+          borderColor: '#639922',
+          borderWidth: 2,
+          borderDash: [6, 4],
+          pointRadius: 0,
+          tension: 0.3,
+          fill: false,
+          order: 1
+        },
+        {
+          label: 'CI upper',
+          data: upperPoints,
+          borderColor: 'rgba(99,153,34,0)',
+          backgroundColor: 'rgba(99,153,34,0.15)',
+          borderWidth: 0,
+          pointRadius: 0,
+          fill: '+1',
+          tension: 0.3,
+          order: 4
+        },
+        {
+          label: 'CI lower',
+          data: lowerPoints,
+          borderColor: 'rgba(99,153,34,0)',
+          backgroundColor: 'rgba(99,153,34,0.15)',
+          borderWidth: 0,
+          pointRadius: 0,
+          fill: false,
+          tension: 0.3,
+          order: 5
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              if (ctx.datasetIndex >= 3) return null;
+              const v = ctx.parsed.y;
+              if (v === null) return null;
+              const names = ['Historical', 'Fitted', 'Forecast'];
+              return `${names[ctx.datasetIndex]}: ${ds.format(v)}`;
+            }
+          },
+          filter: item => item.parsed.y !== null && item.datasetIndex < 3
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(128,128,128,0.08)' },
+          ticks: {
+            color: '#888780',
+            font: { size: 11 },
+            autoSkip: true,
+            maxTicksLimit: 14
+          }
+        },
+        y: {
+          grid: { color: 'rgba(128,128,128,0.08)' },
+          ticks: { color: '#888780', font: { size: 11 }, callback: v => ds.format(v) }
+        }
+      }
+    }
+  });
+}
+
+document.getElementById('dataset-sel').addEventListener('change', update);
+document.getElementById('model-sel').addEventListener('change', update);
+document.getElementById('horizon-sl').addEventListener('input', update);
+document.getElementById('noise-sl').addEventListener('input', update);
+update();
+</script>
+</html>
