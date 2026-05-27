@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">    
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Data Cleaning & Reporting Dashboard</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter
+:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons@2.39.0/iconfont/tabler-icons.min.css">
+</head>
+<h2 class="sr-only">Interactive data cleaning and reporting automation dashboard</h2>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+.dk { --bg0: #0f1117; --bg1: #161b27; --bg2: #1e2436; --bg3: #252d40; --bdr: rgba(255,255,255,0.08); --bdr2: rgba(255,255,255,0.14); --t1: #e8eaf0; --t2: #8b93a8; --t3: #555e75; --acc: #4f8ef7; --acc-bg: rgba(79,142,247,0.12); --ok: #3ecf8e; --ok-bg: rgba(62,207,142,0.1); --warn: #f5a623; --warn-bg: rgba(245,166,35,0.1); --err: #f06565; --err-bg: rgba(240,101,101,0.1); font-family: var(--font-sans, system-ui); font-size: 14px; color: var(--t1); }
+.section-label { font-size: 11px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: var(--t3); margin-bottom: 8px; }
+.card { background: var(--bg1); border: 0.5px solid var(--bdr); border-radius: 12px; padding: 1rem 1.25rem; }
+.metric-card { background: var(--bg2); border: 0.5px solid var(--bdr); border-radius: 8px; padding: 0.75rem 1rem; flex: 1; min-width: 100px; }
+.metric-label { font-size: 11px; color: var(--t3); margin-bottom: 4px; }
+.metric-val { font-size: 22px; font-weight: 500; }
+.step { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 12px; border: 0.5px solid var(--bdr); border-radius: 8px; cursor: pointer; min-width: 100px; text-align: center; background: var(--bg2); transition: border-color 0.15s, background 0.15s; }
+.step:hover { border-color: var(--bdr2); background: var(--bg3); }
+.step.active { border-color: var(--acc); background: var(--acc-bg); }
+.step.done .step-icon { color: var(--ok); }
+.step.active .step-icon { color: var(--acc); }
+.step-icon { font-size: 20px; color: var(--t3); }
+.step-name { font-size: 12px; font-weight: 500; color: var(--t1); }
+.step-status { font-size: 11px; color: var(--t3); }
+.arrow { font-size: 16px; color: var(--t3); padding: 0 4px; }
+.pipeline { display: flex; align-items: center; gap: 0; margin: 1rem 0; flex-wrap: wrap; gap: 4px; }
+.progress-wrap { background: var(--bg3); border-radius: 100px; height: 5px; flex: 1; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 100px; background: var(--acc); transition: width 0.4s ease; }
+.tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+.tab { padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer; border: 0.5px solid var(--bdr); background: var(--bg2); color: var(--t2); transition: all 0.12s; }
+.tab.active { background: var(--acc-bg); color: var(--acc); border-color: var(--acc); }
+.log-box { background: var(--bg0); border: 0.5px solid var(--bdr); border-radius: 8px; padding: 10px 12px; font-size: 11px; font-family: var(--font-mono, monospace); color: var(--t2); max-height: 120px; overflow-y: auto; line-height: 1.9; }
+.log-ok { color: var(--ok); }
+.log-warn { color: var(--warn); }
+.log-err { color: var(--err); }
+.log-info { color: var(--acc); }
+.run-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px; border-radius: 8px; border: 0.5px solid var(--bdr2); background: var(--bg3); font-size: 13px; font-weight: 500; cursor: pointer; color: var(--t1); transition: all 0.12s; }
+.run-btn:hover { background: var(--acc-bg); border-color: var(--acc); color: var(--acc); }
+.run-btn:active { transform: scale(0.98); }
+.table-wrap { overflow-x: auto; margin-top: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; padding: 6px 8px; font-weight: 500; color: var(--t3); border-bottom: 0.5px solid var(--bdr); white-space: nowrap; }
+td { padding: 5px 8px; border-bottom: 0.5px solid var(--bdr); color: var(--t1); white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+.cell-bad { background: var(--err-bg); color: var(--err); border-radius: 3px; padding: 2px 5px; font-size: 11px; }
+.cell-fixed { background: var(--ok-bg); color: var(--ok); border-radius: 3px; padding: 2px 5px; font-size: 11px; }
+.cell-warn { background: var(--warn-bg); color: var(--warn); border-radius: 3px; padding: 2px 5px; font-size: 11px; }
+.chart-legend { display: flex; gap: 14px; font-size: 12px; color: var(--t2); margin-bottom: 6px; flex-wrap: wrap; }
+.legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+</style>
+
+<div class="dk" style="background: #0f1117; border-radius: 16px; padding: 1.25rem; min-height: 100px;">
+
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 10px;">
+    <div>
+      <div style="font-size: 18px; font-weight: 500; color: #e8eaf0;">Data cleaning & reporting</div>
+      <div style="font-size: 13px; color: #555e75; margin-top: 3px;">Automated preprocessing pipeline · 200 records loaded</div>
+    </div>
+    <button class="run-btn" id="runBtn" onclick="runPipeline()">
+      <i class="ti ti-player-play" aria-hidden="true"></i> Run pipeline
+    </button>
+  </div>
+
+  <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 1.5rem;">
+    <div class="metric-card"><div class="metric-label">Total records</div><div class="metric-val" style="color:#4f8ef7" id="m-total">200</div></div>
+    <div class="metric-card"><div class="metric-label">Missing values</div><div class="metric-val" style="color:#f06565" id="m-missing">34</div></div>
+    <div class="metric-card"><div class="metric-label">Duplicates</div><div class="metric-val" style="color:#f06565" id="m-dupe">12</div></div>
+    <div class="metric-card"><div class="metric-label">Outliers</div><div class="metric-val" style="color:#f5a623" id="m-outlier">8</div></div>
+    <div class="metric-card"><div class="metric-label">Clean records</div><div class="metric-val" style="color:#3ecf8e" id="m-clean">—</div></div>
+    <div class="metric-card"><div class="metric-label">Data quality</div><div class="metric-val" style="color:#3ecf8e" id="m-quality">—</div></div>
+  </div>
+
+  <div class="section-label">Cleaning pipeline</div>
+  <div class="pipeline" id="pipeline">
+    <div class="step" id="step-0" onclick="selectStep(0)">
+      <i class="ti ti-file-import step-icon" aria-hidden="true"></i>
+      <span class="step-name">Load data</span>
+      <span class="step-status" id="ss-0">pending</span>
+    </div>
+    <span class="arrow">›</span>
+    <div class="step" id="step-1" onclick="selectStep(1)">
+      <i class="ti ti-search step-icon" aria-hidden="true"></i>
+      <span class="step-name">Detect issues</span>
+      <span class="step-status" id="ss-1">pending</span>
+    </div>
+    <span class="arrow">›</span>
+    <div class="step" id="step-2" onclick="selectStep(2)">
+      <i class="ti ti-trash step-icon" aria-hidden="true"></i>
+      <span class="step-name">Remove dupes</span>
+      <span class="step-status" id="ss-2">pending</span>
+    </div>
+    <span class="arrow">›</span>
+    <div class="step" id="step-3" onclick="selectStep(3)">
+      <i class="ti ti-wand step-icon" aria-hidden="true"></i>
+      <span class="step-name">Impute missing</span>
+      <span class="step-status" id="ss-3">pending</span>
+    </div>
+    <span class="arrow">›</span>
+    <div class="step" id="step-4" onclick="selectStep(4)">
+      <i class="ti ti-adjustments step-icon" aria-hidden="true"></i>
+      <span class="step-name">Normalize</span>
+      <span class="step-status" id="ss-4">pending</span>
+    </div>
+    <span class="arrow">›</span>
+    <div class="step" id="step-5" onclick="selectStep(5)">
+      <i class="ti ti-check step-icon" aria-hidden="true"></i>
+      <span class="step-name">Validate</span>
+      <span class="step-status" id="ss-5">pending</span>
+    </div>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 1.5rem;">
+    <div class="progress-wrap">
+      <div class="progress-fill" id="progressBar" style="width:0%"></div>
+    </div>
+    <span style="font-size: 12px; color: #555e75; min-width: 30px;" id="progressTxt">0%</span>
+  </div>
+
+  <div class="section-label">Pipeline log</div>
+  <div class="log-box" id="logBox">Waiting to run…</div>
+
+  <div style="margin-top: 1.5rem;">
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('raw')" id="tab-raw">Raw data sample</div>
+      <div class="tab" onclick="showTab('clean')" id="tab-clean">Cleaned data</div>
+      <div class="tab" onclick="showTab('report')" id="tab-report">Report charts</div>
+    </div>
+
+    <div id="panel-raw" class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Age</th><th>Region</th><th>Revenue ($)</th><th>Category</th><th>Issue</th></tr></thead>
+          <tbody id="rawTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="panel-clean" class="card" style="display:none">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Age</th><th>Region</th><th>Revenue ($)</th><th>Category</th><th>Status</th></tr></thead>
+          <tbody id="cleanTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="panel-report" style="display:none">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="card">
+          <div class="section-label" style="margin-bottom:4px">Revenue by region</div>
+          <div class="chart-legend">
+            <span><span class="legend-dot" style="background:#4f8ef7"></span>North</span>
+            <span><span class="legend-dot" style="background:#3ecf8e"></span>South</span>
+            <span><span class="legend-dot" style="background:#f5a623"></span>East</span>
+            <span><span class="legend-dot" style="background:#f06565"></span>West</span>
+          </div>
+          <div style="position: relative; height: 190px;"><canvas id="chart1" role="img" aria-label="Bar chart of revenue by region">North $420k, South $310k, East $280k, West $190k</canvas></div>
+        </div>
+        <div class="card">
+          <div class="section-label" style="margin-bottom:4px">Issues found vs fixed</div>
+          <div class="chart-legend">
+            <span><span class="legend-dot" style="background:#f06565"></span>Found</span>
+            <span><span class="legend-dot" style="background:#3ecf8e"></span>Fixed</span>
+          </div>
+          <div style="position: relative; height: 190px;"><canvas id="chart2" role="img" aria-label="Bar chart of data issues found and fixed">Missing: 34 found 30 fixed; Duplicates: 12/12; Outliers: 8/5</canvas></div>
+        </div>
+        <div class="card">
+          <div class="section-label" style="margin-bottom:4px">Category distribution</div>
+          <div class="chart-legend">
+            <span><span class="legend-dot" style="background:#7f77dd"></span>A 45%</span>
+            <span><span class="legend-dot" style="background:#3ecf8e"></span>B 35%</span>
+            <span><span class="legend-dot" style="background:#f5a623"></span>C 20%</span>
+          </div>
+          <div style="position: relative; height: 190px;"><canvas id="chart3" role="img" aria-label="Donut chart of category distribution">A: 45%, B: 35%, C: 20%</canvas></div>
+        </div>
+        <div class="card">
+          <div class="section-label" style="margin-bottom:4px">Data quality score</div>
+          <div class="chart-legend"><span><span class="legend-dot" style="background:#4f8ef7"></span>Quality %</span></div>
+          <div style="position: relative; height: 190px;"><canvas id="chart4" role="img" aria-label="Line chart of data quality across pipeline steps">Load 100, Detect 83, Rm dupes 89, Impute 95, Normalize 97, Validate 99</canvas></div>
+        </div>
+      </div>
+      <div style="margin-top: 10px; text-align: right;">
+        <button class="run-btn" onclick="sendPrompt('Generate a full Python script for this data cleaning and reporting pipeline using pandas and matplotlib')">
+          <i class="ti ti-code" aria-hidden="true"></i> Get Python code ↗
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const RAW = [
+  {id:1,name:'Alice Brown',age:29,region:'North',revenue:4200,cat:'A',issue:'ok'},
+  {id:2,name:'bob smith',age:null,region:'south',revenue:3100,cat:'B',issue:'missing age, inconsistent case'},
+  {id:3,name:'Carol White',age:45,region:'East',revenue:99999,cat:'A',issue:'outlier revenue'},
+  {id:4,name:'David Lee',age:33,region:'West',revenue:1900,cat:'C',issue:'ok'},
+  {id:5,name:'Alice Brown',age:29,region:'North',revenue:4200,cat:'A',issue:'duplicate'},
+  {id:6,name:'Eva Martinez',age:null,region:null,revenue:2800,cat:'B',issue:'missing age & region'},
+  {id:7,name:'Frank Kim',age:41,region:'East',revenue:3400,cat:'C',issue:'ok'},
+  {id:8,name:'Grace Liu',age:27,region:'West',revenue:null,cat:'A',issue:'missing revenue'},
+  {id:9,name:'henry zhang',age:38,region:'north',revenue:5100,cat:'B',issue:'inconsistent case'},
+  {id:10,name:'Iris Patel',age:52,region:'South',revenue:2200,cat:'C',issue:'ok'},
+];
+const CLEAN = [
+  {id:1,name:'Alice Brown',age:29,region:'North',revenue:4200,cat:'A'},
+  {id:2,name:'Bob Smith',age:35,region:'South',revenue:3100,cat:'B'},
+  {id:3,name:'Carol White',age:45,region:'East',revenue:4180,cat:'A'},
+  {id:4,name:'David Lee',age:33,region:'West',revenue:1900,cat:'C'},
+  {id:6,name:'Eva Martinez',age:35,region:'North',revenue:2800,cat:'B'},
+  {id:7,name:'Frank Kim',age:41,region:'East',revenue:3400,cat:'C'},
+  {id:8,name:'Grace Liu',age:27,region:'West',revenue:3180,cat:'A'},
+  {id:9,name:'Henry Zhang',age:38,region:'North',revenue:5100,cat:'B'},
+  {id:10,name:'Iris Patel',age:52,region:'South',revenue:2200,cat:'C'},
+];
+function issueCell(i){if(i==='ok')return'<span class="cell-fixed">✓ ok</span>';if(i==='duplicate')return'<span class="cell-bad">duplicate</span>';return'<span class="cell-warn">'+i+'</span>';}
+document.getElementById('rawTable').innerHTML=RAW.map(r=>`<tr><td>${r.id}</td><td>${r.name}</td><td>${r.age??'<span class="cell-bad">null</span>'}</td><td>${r.region??'<span class="cell-bad">null</span>'}</td><td>${r.revenue??'<span class="cell-bad">null</span>'}</td><td>${r.cat}</td><td>${issueCell(r.issue)}</td></tr>`).join('');
+document.getElementById('cleanTable').innerHTML=CLEAN.map(r=>`<tr><td>${r.id}</td><td>${r.name}</td><td>${r.age}</td><td>${r.region}</td><td>${r.revenue.toLocaleString()}</td><td>${r.cat}</td><td><span class="cell-fixed">✓ clean</span></td></tr>`).join('');
+function showTab(t){['raw','clean','report'].forEach(n=>{document.getElementById('panel-'+n).style.display=n===t?'':'none';document.getElementById('tab-'+n).classList.toggle('active',n===t);});if(t==='report')initCharts();}
+let chartsInit=false;
+function initCharts(){
+  if(chartsInit)return;chartsInit=true;
+  const defs={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#555e75'},grid:{color:'rgba(255,255,255,0.05)'}},y:{ticks:{color:'#555e75'},grid:{color:'rgba(255,255,255,0.05)'}}}};
+  new Chart(document.getElementById('chart1'),{type:'bar',data:{labels:['North','South','East','West'],datasets:[{label:'Revenue ($k)',data:[420,310,280,190],backgroundColor:['#4f8ef7','#3ecf8e','#f5a623','#f06565'],borderRadius:4}]},options:{...defs,scales:{x:{ticks:{color:'#555e75'},grid:{color:'rgba(255,255,255,0.05)'}},y:{ticks:{color:'#555e75',callback:v=>'$'+v+'k'},grid:{color:'rgba(255,255,255,0.05)'}}}}});
+  new Chart(document.getElementById('chart2'),{type:'bar',data:{labels:['Missing','Dupes','Outliers'],datasets:[{label:'Found',data:[34,12,8],backgroundColor:'#f06565',borderRadius:4},{label:'Fixed',data:[30,12,5],backgroundColor:'#3ecf8e',borderRadius:4}]},options:defs});
+  new Chart(document.getElementById('chart3'),{type:'doughnut',data:{labels:['A','B','C'],datasets:[{data:[45,35,20],backgroundColor:['#7f77dd','#3ecf8e','#f5a623'],borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'62%'}});
+  new Chart(document.getElementById('chart4'),{type:'line',data:{labels:['Load','Detect','Rm dupes','Impute','Norm.','Validate'],datasets:[{label:'Quality %',data:[100,83,89,95,97,99],borderColor:'#4f8ef7',backgroundColor:'rgba(79,142,247,0.1)',fill:true,tension:0.35,pointRadius:4,pointBackgroundColor:'#4f8ef7'}]},options:{...defs,scales:{x:{ticks:{color:'#555e75'},grid:{color:'rgba(255,255,255,0.05)'}},y:{min:75,max:102,ticks:{color:'#555e75',callback:v=>v+'%'},grid:{color:'rgba(255,255,255,0.05)'}}}}});
+}
+function selectStep(i){document.querySelectorAll('.step').forEach((s,idx)=>s.classList.toggle('active',idx===i));}
+const LOGS=[['info','[Load] 200 records loaded from source.csv'],['warn','[Detect] 34 missing values across 5 columns'],['warn','[Detect] 12 duplicate rows identified'],['warn','[Detect] 8 outliers in Revenue column (>3σ)'],['ok','[Dedup] 12 duplicate rows removed → 188 records'],['ok','[Impute] Age: 14 nulls → median fill (35)'],['ok','[Impute] Revenue: 8 nulls → mean fill ($3,180)'],['ok','[Impute] Region: 4 nulls → mode fill (North)'],['ok','[Normalize] Region & Name columns → title case'],['ok','[Normalize] Revenue outliers capped at 99th pct'],['ok','[Validate] 176 records passed all constraints'],['ok','[Done] Pipeline complete · quality score: 99%']];
+let running=false;
+async function runPipeline(){
+  if(running)return;running=true;
+  const btn=document.getElementById('runBtn');btn.innerHTML='<i class="ti ti-loader" aria-hidden="true"></i> Running…';btn.disabled=true;
+  const logBox=document.getElementById('logBox');logBox.innerHTML='';
+  const stepAt=[0,1,3,5,8,10];
+  for(let li=0;li<LOGS.length;li++){
+    await new Promise(r=>setTimeout(r,360));
+    const [type,msg]=LOGS[li];const span=document.createElement('div');span.className='log-'+type;span.textContent=msg;logBox.appendChild(span);logBox.scrollTop=logBox.scrollHeight;
+    const si=stepAt.findIndex((s,i)=>li>=s&&(i===5||li<stepAt[i+1]));
+    if(si>=0)document.querySelectorAll('.step').forEach((s,i)=>{if(i<si){s.classList.remove('active');s.classList.add('done');document.getElementById('ss-'+i).textContent='done';}else if(i===si){s.classList.add('active');s.classList.remove('done');document.getElementById('ss-'+i).textContent='running';}});
+    const pct=Math.round(((li+1)/LOGS.length)*100);document.getElementById('progressBar').style.width=pct+'%';document.getElementById('progressTxt').textContent=pct+'%';
+  }
+  document.querySelectorAll('.step').forEach((s,i)=>{s.classList.remove('active');s.classList.add('done');document.getElementById('ss-'+i).textContent='done';});
+  document.getElementById('m-clean').textContent='176';document.getElementById('m-quality').textContent='99%';document.getElementById('m-missing').textContent='4';document.getElementById('m-dupe').textContent='0';document.getElementById('m-outlier').textContent='3';
+  btn.innerHTML='<i class="ti ti-check" aria-hidden="true"></i> Done';btn.disabled=false;running=false;
+}
+</script>
+</html>
